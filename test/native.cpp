@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cassert>
 #include "free42/core_main.h"
+#include "free42/core_helpers.h"
 static uint32_t clockMs = 0;
 namespace device {
 uint32_t now() { return clockMs; }
@@ -48,6 +49,53 @@ static void testKeypad() {
     pad.update(0, 81); pad.update(0, 100);
     pad.update(33, UINT32_MAX-10);
     assert(pad.update(33, 9) == 33);
+}
+
+static void testBattery() {
+    const char *path = "build/low.bin";
+    calc::start(path, false);
+    calc::sampleBattery(false);
+    assert(virtual_flag_handler(FLAGOP_FS_T,49) == ERR_NO);
+    keys({30,13,31,37});
+    calc::sampleBattery(true);
+    clockMs += 499;
+    calc::sampleBattery(true);
+    calc::sampleBattery(false);
+    assert(!(calc::screen.status & calc::LowBattery));
+    clockMs = UINT32_MAX - 200;
+    calc::sampleBattery(true);
+    calc::press(3);
+    clockMs += 500;
+    calc::sampleBattery(true);
+    calc::tick();
+    assert(calc::screen.status & calc::Pending); // wait for release
+    assert(virtual_flag_handler(FLAGOP_FS_T,49) == ERR_YES);
+    calc::release();
+    calc::tick();
+    assert(!(calc::screen.status & (calc::Pending|calc::StorageError)));
+    keys({29,13});
+    clockMs += 1500;
+    calc::sampleBattery(true);
+    calc::tick();
+    assert(calc::screen.status & calc::Pending); // no repeated early writes
+    calc::sampleBattery(false);
+    clockMs += 2999;
+    calc::sampleBattery(false);
+    assert(calc::screen.status & calc::LowBattery);
+    ++clockMs;
+    calc::sampleBattery(false);
+    assert(virtual_flag_handler(FLAGOP_FC_T,49) == ERR_YES);
+    calc::sampleBattery(true);
+    clockMs += 500;
+    calc::sampleBattery(true);
+    calc::tick();
+    assert(!(calc::screen.status & calc::Pending));
+    core_cleanup();
+    calc::start(path,true);
+    assert(!(calc::screen.status & (calc::LowBattery|calc::StorageError)));
+    expect(2,"x:1,0000");
+    core_cleanup();
+    puts("OK: LBO, flag 49, transientes, recuperacao e salvamento em bateria baixa");
 }
 
 void testPanel();
@@ -149,6 +197,7 @@ int main() {
     expect(2,"12345678901234567890");
     expect(3,"CD");
     core_cleanup();
+    testBattery();
     testPanel();
     core_cleanup();
     puts("OK: teclado, LCD, RPN, decimal, trigonometria, menus, programa, memoria e temporizadores");

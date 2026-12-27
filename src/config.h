@@ -17,6 +17,8 @@ constexpr uint8_t keys[7][6] = {
 // NV3007 2.79" TFT. C2..C5 exigem pull-ups externos de 10k para 3V3.
 constexpr int sck = 22, mosi = 21, reset = 26, dc = 27, cs = 32;
 constexpr int backlight = 33; // Apenas sinal logico ativo alto, nunca alimentar LEDs.
+// LBO ativo baixo via SN74LVC1G17 a 3,3 V. Nunca ligue LBO diretamente.
+constexpr int lowBatteryPin = 5;
 constexpr int spiHz = 20000000;
 constexpr bool flip = false, bgr = false, invert = false;
 constexpr int panelOffset = 12; // margem nativa na RAM de 168 colunas

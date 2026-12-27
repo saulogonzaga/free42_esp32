@@ -27,7 +27,8 @@ static void header(uint16_t *out, int y, const calc::Display &d) {
     if (a & 8) label(out, 200, row, "RUN");
     if (a & 16) label(out, 254, row, "GRAD");
     else if (a & 32) label(out, 254, row, "RAD");
-    if (d.status & calc::Beep) label(out, 318, row, "!");
+    if (d.status & calc::Beep) label(out, 186, row, "!");
+    if (d.status & calc::LowBattery) label(out, 304, row, "BAT");
     if (d.status & calc::StorageError) label(out, 340, row, "ERR FS");
     else if (d.status & calc::Pending) label(out, 400, row, "*");
 }

@@ -13,6 +13,10 @@ static const char *snapshot;
 static bool running, enqueued, timeout, requestedOff;
 static uint32_t sliceStart, lastAction, timeoutAt, holdAt;
 static int held, repeat;
+// LBO is a live signal, independent of the Free42 snapshot.
+static bool batterySample, saveOnWarning;
+static uint32_t batterySince;
+
 enum Hold { None, Repeat, Show, Null };
 static Hold hold;
 
@@ -33,6 +37,7 @@ static void powerOn() {
 
 void start(const char *path, bool restore) {
     screen = {};
+    batterySample = saveOnWarning = false;
     snapshot = path;
     held = 0;
     timeout = requestedOff = false;
@@ -46,8 +51,27 @@ void start(const char *path, bool restore) {
 bool idle() { return !held && !running && !program_running() && !timeout; }
 bool alwaysOn() { return shell_always_on(-1); }
 
+void sampleBattery(bool low) {
+    const uint32_t now = device::now();
+    if (low != batterySample) {
+        batterySample = low;
+        batterySince = now;
+    }
+    // Reject brief supply dips and require a stable recovery to rearm.
+    if (low == bool(screen.status & LowBattery) ||
+        now - batterySince < (low ? 500u : 3000u)) return;
+    if (low) {
+        screen.status |= LowBattery;
+        saveOnWarning = (screen.status & Pending) != 0;
+    } else {
+        screen.status &= ~LowBattery;
+    }
+}
+
 bool save() {
-    if (!snapshot || !idle()) return false;
+    if (!idle()) return false;
+    saveOnWarning = false; // only one early attempt per falling edge
+    if (!snapshot) return false;
     if (!(screen.status & Pending)) return true;
     lastAction = device::now();
     if (!core_save_state(snapshot)) {
@@ -133,7 +157,7 @@ void tick() {
     if (requestedOff && !held) {
         requestedOff = timeout = running = false;
         sleep();
-    } else if ((screen.status & Pending) && due(lastAction + saveDelay)) {
+    } else if (saveOnWarning || ((screen.status & Pending) && due(lastAction + saveDelay))) {
         save();
     }
 }
@@ -163,7 +187,7 @@ void shell_beeper(int tone) {
 }
 void shell_delay(int duration) { device::delayMs(duration); }
 uint8 shell_get_mem() { return device::available(); }
-bool shell_low_battery() { return false; }
+bool shell_low_battery() { return calc::screen.status & calc::LowBattery; }
 int8 shell_random_seed() {
     return (int64_t(device::random32() & 0x7fffffff) << 32) | device::random32();
 }

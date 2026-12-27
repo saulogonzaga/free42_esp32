@@ -5,7 +5,7 @@
 namespace calc {
 constexpr int shift = 28, exitKey = 33;
 constexpr uint32_t saveDelay = 30000;
-enum Status : uint8_t { Pending = 1, StorageError = 2, Off = 4, Busy = 8, Beep = 16 };
+enum Status : uint8_t { Pending = 1, StorageError = 2, Off = 4, Busy = 8, Beep = 16, LowBattery = 32 };
 
 // Original bitmap for display and serial diagnostics. Least significant bit first.
 struct Display {
@@ -21,6 +21,7 @@ void press(int key);
 void release();
 void tap(int key);
 void tick();
+void sampleBattery(bool low);
 bool save();
 bool idle();
 bool alwaysOn();

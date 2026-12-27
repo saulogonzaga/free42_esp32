@@ -86,6 +86,7 @@ void testPanel() {
     for (int p : board::cols) claim(p);
     for (int p : {board::sck,board::mosi,board::cs,board::reset,board::dc,board::backlight}) claim(p);
 
+    claim(board::lowBatteryPin);
     Nv3007 lcd;
     lcd.begin();
     assert(pins[board::backlight]==0);
@@ -102,6 +103,18 @@ void testPanel() {
     verify(lcd);
     assert(written > 0 && written < height);
     capture("build/base.ppm");
+    const auto original = calc::screen.status;
+    calc::screen.status |= calc::LowBattery;
+    written = 0;
+    verify(lcd);
+    assert(written == 16);
+    int inkPixels = 0;
+    for (int y = 9; y < 25; ++y) for (int x = 304; x < 340; ++x)
+        inkPixels += gram[origin+y][x] == ink;
+    assert(inkPixels > 0);
+    capture("build/bateria.ppm");
+    calc::screen.status = original;
+    verify(lcd);
     // White-on-dark menu labels. Each separator is exactly one source pixel wide.
     for (int i=0; i<6; ++i) {
         int count=0;

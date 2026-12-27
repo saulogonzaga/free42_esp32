@@ -82,6 +82,9 @@ static void serialInput() {
     number = 0;
     if (lcd.adjust(c)) { activity = millis(); return; }
     if (c == 's') Serial.println(calc::save() ? "Salvo" : "Falha ou ocupado");
+    if (c == 'p') Serial.println(calc::screen.status & calc::LowBattery
+        ? "BAT: bateria baixa. Conecte o carregador."
+        : "LBO sem alerta ou sensor ausente.");
     if (c == 'g') {
         for (auto &line : calc::screen.pixels) {
             for (int i = 0; i < 131; ++i)
@@ -103,6 +106,7 @@ void setup() {
         digitalWrite(p, HIGH);
     }
     for (auto p : board::cols) pinMode(p, p >= 34 ? INPUT : INPUT_PULLUP);
+    pinMode(board::lowBatteryPin, INPUT_PULLUP); // optional, high if unplugged
     lcd.begin();
     bool mounted = mountStorage();
     struct stat info;
@@ -110,7 +114,7 @@ void setup() {
     if (mounted && !restore && errno != ENOENT) mounted = false;
     calc::start(mounted ? stateFile : nullptr, restore);
     if (calc::screen.status & calc::StorageError) Serial.println("ERR FS: memoria somente em RAM");
-    Serial.println("42S | IDs 1..37 separados por espacos. ? texto, g pixels, s salvar, t teste, r girar, i inverter, b BGR, o margem");
+    Serial.println("42S | IDs 1..37 separados por espacos. ? texto, g pixels, s salvar, p bateria, t teste, r girar, i inverter, b BGR, o margem");
     activity = millis();
 }
 
@@ -124,6 +128,7 @@ void loop() {
         Serial.printf("Tecla %d\n", key);
     }
     if (!current && Serial.available()) serialInput();
+    calc::sampleBattery(digitalRead(board::lowBatteryPin) == LOW);
     calc::tick();
     if (!calc::idle()) activity = millis();
     if (millis() - beepAt > 500) calc::screen.status &= ~calc::Beep;

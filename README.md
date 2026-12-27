@@ -4,6 +4,8 @@ Versão para o módulo SPI de oito pinos, 142 × 428 pixels, descrito no anúnci
 
 **Comece pelo [guia de montagem e testes](docs/Guia-NV3007.pdf)**. Esta versão tem fiação própria. Retire o LCD I²C e mude as colunas C2 a C5 se montou a versão anterior.
 
+**Versão portátil** · [Lista de peças e ligações da LiPo e do carregador](docs/Alimentacao.md). A LiPo protegida de 3,7 V e 2500 mAh e o PowerBoost 1000C permitem usar a calculadora durante a carga. O LED vermelho indica tensão baixa. Para mostrar BAT no visor, instale o circuito opcional de adaptação de nível. Nunca ligue LBO diretamente ao GPIO 5. A alimentação portátil ainda precisa de validação física.
+
 | Pilha RPN | SHIFT e 4 • BASE |
 |---|---|
 | ![Pilha](docs/pilha.png) | ![Menu BASE](docs/base.png) |
@@ -49,7 +51,7 @@ A área visível anunciada é de 64,14 × 21,28 mm. Cada legenda ocupa 63 pixels
 
 ## 3. Instalação
 
-Faça backup do conteúdo da placa antes de gravar. Use apenas um dos métodos abaixo.
+Desconecte o cabo de saída do PowerBoost e o circuito opcional de alerta antes de ligar o USB do computador. Faça backup do conteúdo da placa antes de gravar. Use apenas um dos métodos abaixo.
 
 ### PlatformIO
 
@@ -88,6 +90,7 @@ No primeiro uso em flash vazia, um aviso inicial de montagem do LittleFS e “Me
 | `i` | Alterna a inversão de cores do controlador. |
 | `g` | Imprime o mapa original de pixels em caracteres. |
 | `?` | Mostra o resumo textual 20×4 legado, heap e margem de pilha. |
+| `p` | Consulta o aviso BAT. Sem o circuito opcional, informa ausência de alerta ou de sensor. |
 | `s` | Salva quando a calculadora está em repouso. |
 | `30 13 31 37` | 2 ENTER 3 +, resultado 5,0000. |
 | `19 29 35 31 20 29 34 13 34 37 28 24` | A partir do estado inicial, calcula 71,3810 + 0 e abre BASE. |
@@ -102,13 +105,13 @@ Os ajustes de imagem são temporários. Para mantê-los, copie os parâmetros in
 - Para testar a memória, digite `5 STO 0 1`, aguarde a gravação, reinicie e use `RCL 0 1`.
 - O asterisco no canto superior direito indica alterações pendentes. Após 30 segundos em repouso, o firmware grava a pilha, os registradores, os programas e os menus no LittleFS. A partição começa em 0x310000 e tem tamanho 0xE0000. A montagem só formata automaticamente uma partição totalmente apagada.
 - SHIFT e EXIT salvam e suspendem. Espere o visor apagar antes de cortar a alimentação. EXIT acorda a placa. Há suspensão automática após dez minutos de inatividade, exceto com ON ativo. ERR FS indica erro de armazenamento. Nesse caso, mantenha a placa alimentada e anote os dados importantes. O firmware cancela a suspensão se falhar ao salvar as mudanças pendentes.
-- O aviso sonoro é visual. A impressão textual sai pela serial. O firmware não sincroniza data e hora, nem mede a bateria. O núcleo usa decNumber, pilha clássica de quatro níveis e a opção NO_BASE_FLOAT. Existem diferenças de precisão e comandos em relação à HP original.
+- O aviso sonoro é visual. A impressão textual sai pela serial. O alerta BAT ativa a flag 49 e antecipa o salvamento se houver alterações pendentes. O firmware não mede porcentagem de carga nem sincroniza data e hora. O núcleo usa decNumber, pilha clássica de quatro níveis e a opção NO_BASE_FLOAT. Existem diferenças de precisão e comandos em relação à HP original.
 
 ## 6. Implementação, testes e licenças
 
 O [renderizador](src/landscape.cpp) desenha o bitmap de 131 × 16 do Free42 em 393 × 96 pixels com fator 3 na horizontal e 6 na vertical. A faixa superior é reservada para indicadores. O [driver](src/nv3007.cpp) usa SPI modo 0 do ESP-IDF com RGB565 e blocos de até quatro linhas. O buffer de transferência ocupa 3.424 bytes. Somente as linhas alteradas seguem para a tela em uso normal.
 
-Em Linux com GNU Make e GCC/G++, rode `make -j3 test`. O teste [panel.cpp](test/panel.cpp) captura comandos e dados SPI no computador, reconstrói a imagem e confere os pixels, janelas, legendas, cor, rotação e suspensão. Gera `build/pilha.ppm` e `build/base.ppm`. Não simula o comportamento elétrico ou analógico do módulo.
+Em Linux com GNU Make e GCC/G++, rode `make -j3 test`. O teste [panel.cpp](test/panel.cpp) captura comandos e dados SPI no computador, reconstrói a imagem e confere os pixels, janelas, legendas, cor, rotação e suspensão. Gera `build/pilha.ppm`, `build/base.ppm` e [a prévia do aviso BAT](docs/bateria.png) em `build/bateria.ppm`. O teste nativo também cobre os tempos do alerta, a flag 49 e o salvamento antecipado. Não simula o comportamento elétrico ou analógico do módulo.
 
 A tabela de registradores foi adaptada do [exemplo NV3007 de 2,79″ de Jamaskii](https://github.com/jamaskii/nv3007-2.79tft/tree/594a6adc5142bcd8106f2c2744481fbde712e0f6), sob licença MIT. A margem da memória do controlador tem ajuste porque o painel de 142 colunas ocupa uma região de 168. Consulte também a [referência de orientação](https://github.com/Aleblazer/zmk-nv3007-display/tree/c39d28ec946a8644d4c57f2cf32860c7da3abcbb).
 
